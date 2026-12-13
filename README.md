@@ -2,7 +2,12 @@
 
 Tracks sewage storm overflow discharges in England and Scotland and links them to nearby rainfall.
 
-Work in progress. The pipeline runs hourly on GitHub Actions; the web app and risk model are not built yet.
+**[Open the live map](https://liqem.github.io/storm-overflow-monitor/)**
+
+The map shows which overflows are spilling now or did in the last 24 hours. Open one to see its spills
+against rainfall from a nearby gauge, or filter by water company, river and date.
+
+Work in progress: the spill risk model is not built yet.
 
 ## Data sources
 
@@ -22,7 +27,8 @@ header (`Ingestion:SepaReferer`) to get its own allowance.
 ## How it runs
 
 [Update data](.github/workflows/update-data.yml) runs every hour: it restores the database, runs the
-pipeline, saves the database again and exports the files the web app will read.
+pipeline, saves the database again, exports JSON files and publishes them with the web app to GitHub Pages.
+There is no server: the browser reads those files directly.
 The database is kept as an asset on a release tagged `state`, so it never enters Git history.
 
 GitHub can delay or skip scheduled runs, and disables them in a repository with no activity for 60 days.
@@ -44,12 +50,34 @@ be read.
 On Windows, keep the repository in a short path such as `C:\dev`. The test runner fails to start if
 the path to the build output is too long.
 
+For the web app you also need Node 24. Put an export where the development server can find it,
+then start it:
+
+```sh
+dotnet run --project src/StormOverflow.Ingestion -- --Ingestion:DatabasePath=data/storm.duckdb --Ingestion:ExportDirectory=web/public/data
+cd web
+npm ci
+npm start
+```
+
+Checks for the web app, from the `web` folder:
+
+```sh
+npm test -- --no-watch
+npm run lint
+npm run build:pages
+npx playwright install chromium
+npm run e2e
+npm run lighthouse
+```
+
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `src/StormOverflow.Core` | Overflows, spill detection, gauge matching |
 | `src/StormOverflow.Ingestion` | Feed and rainfall clients, DuckDB storage, pipeline |
+| `web/` | Angular app: map, filters and history chart |
 | `tests/` | xUnit tests, using made-up fixtures and no network |
 | `docs/adr/` | Decision records |
 
@@ -59,5 +87,8 @@ the path to the build output is too long.
 - The live feeds only describe the latest one or two events, so history builds up from repeated runs.
   A spill that starts and ends between two runs can be missed if a later one replaces it in the feed.
 - Some spill times are estimates, and are flagged as such in the database.
+- The date filter reaches back 90 days, and history from before collection began is incomplete.
+- Each overflow's rainfall comes from a nearby gauge, which may not reflect rain over the sewers that feed it.
+- The map's background tiles come from OpenStreetMap's public server, which suits light traffic only.
 - Welsh Water has no feed on the Hub, so its overflows are not included.
 - Overflows with no rain gauge within 20 km are not matched to one.
