@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Options;
 using StormOverflow.Ingestion;
+using StormOverflow.Ingestion.Export;
 using StormOverflow.Ingestion.Pipeline;
 
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
@@ -20,6 +22,12 @@ Console.CancelKeyPress += (_, e) =>
 };
 
 var summary = await host.Services.GetRequiredService<IngestionPipeline>().RunAsync(cancellation.Token);
+
+var exportDirectory = host.Services.GetRequiredService<IOptions<IngestionOptions>>().Value.ExportDirectory;
+if (summary.HasFreshOverflows && !string.IsNullOrWhiteSpace(exportDirectory))
+{
+    host.Services.GetRequiredService<SnapshotExporter>().Export(exportDirectory);
+}
 
 // A failing exit code stops the scheduled job from publishing a run that read nothing.
 return summary.HasFreshOverflows ? 0 : 1;

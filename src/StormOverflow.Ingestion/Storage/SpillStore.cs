@@ -23,7 +23,7 @@ public enum StoreTable
 /// The DuckDB database. Writes replace matching rows rather than adding to them, so repeating one is harmless.
 /// All times are stored as UTC.
 /// </summary>
-public sealed class SpillStore : IDisposable
+public sealed partial class SpillStore : IDisposable
 {
     private readonly DuckDBConnection _connection;
 
@@ -71,15 +71,7 @@ public sealed class SpillStore : IDisposable
             WHERE overflow_id IN (SELECT overflow_id FROM overflows WHERE company = $company)
             ORDER BY overflow_id, start_utc
             """,
-            reader => new SpillEvent
-            {
-                OverflowId = reader.GetString(0),
-                Start = Utc(reader.GetDateTime(1)),
-                End = reader.IsDBNull(2) ? null : Utc(reader.GetDateTime(2)),
-                StartIsEstimated = reader.GetBoolean(3),
-                EndIsEstimated = reader.GetBoolean(4),
-                LastSeenDischarging = reader.IsDBNull(5) ? null : Utc(reader.GetDateTime(5)),
-            },
+            ReadEvent,
             new DuckDBParameter("company", company));
 
         return events.ToLookup(e => e.OverflowId, StringComparer.Ordinal);
@@ -228,6 +220,16 @@ public sealed class SpillStore : IDisposable
 
         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
+
+    private static SpillEvent ReadEvent(DuckDBDataReader reader) => new()
+    {
+        OverflowId = reader.GetString(0),
+        Start = Utc(reader.GetDateTime(1)),
+        End = reader.IsDBNull(2) ? null : Utc(reader.GetDateTime(2)),
+        StartIsEstimated = reader.GetBoolean(3),
+        EndIsEstimated = reader.GetBoolean(4),
+        LastSeenDischarging = reader.IsDBNull(5) ? null : Utc(reader.GetDateTime(5)),
+    };
 
     private static DateTimeOffset Utc(DateTime value) => new(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 

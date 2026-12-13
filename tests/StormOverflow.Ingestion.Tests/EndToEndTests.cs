@@ -16,7 +16,7 @@ public sealed class EndToEndTests : IDisposable
 
     public void Dispose() => _directory.Dispose();
 
-    private ServiceProvider Build(StubHandler handler)
+    private ServiceProvider Build(StubHandler handler, string referer = "https://monitor.test/")
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
@@ -25,7 +25,7 @@ public sealed class EndToEndTests : IDisposable
                 ["Ingestion:ScottishWaterUrl"] = "https://scotland.test/near-real-time",
                 ["Ingestion:EnvironmentAgencyUrl"] = "https://england-rain.test/",
                 ["Ingestion:SepaUrl"] = "https://scotland-rain.test/KiWIS",
-                ["Ingestion:SepaReferer"] = "https://monitor.test/",
+                ["Ingestion:SepaReferer"] = referer,
                 ["Ingestion:StreamFeeds:0:Company"] = "Test Water",
                 ["Ingestion:StreamFeeds:0:Url"] = "https://stream.test/FeatureServer/0",
             })
@@ -76,6 +76,19 @@ public sealed class EndToEndTests : IDisposable
         Assert.All(
             handler.Requests.Where(r => r.RequestUri!.Host == "scotland-rain.test"),
             r => Assert.Equal(new Uri("https://monitor.test/"), r.Headers.Referrer));
+    }
+
+    [Fact]
+    public async Task AnEmptyRefererSettingSendsNone()
+    {
+        // The scheduled job passes an empty value when no referer has been configured.
+        var handler = new StubHandler(Respond);
+        await using var provider = Build(handler, referer: string.Empty);
+
+        var summary = await provider.GetRequiredService<IngestionPipeline>().RunAsync(default);
+
+        Assert.All(summary.Rainfall, r => Assert.True(r.Succeeded, r.Message));
+        Assert.All(handler.Requests, r => Assert.Null(r.Headers.Referrer));
     }
 
     [Fact]

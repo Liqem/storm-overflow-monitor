@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
+using StormOverflow.Ingestion.Export;
 using StormOverflow.Ingestion.Pipeline;
 using StormOverflow.Ingestion.Sources;
 using StormOverflow.Ingestion.Storage;
@@ -22,6 +23,7 @@ public static class ServiceRegistration
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(sp => new SpillStore(sp.GetRequiredService<IOptions<IngestionOptions>>().Value.DatabasePath));
         services.AddSingleton<IngestionPipeline>();
+        services.AddSingleton<SnapshotExporter>();
 
         foreach (var feed in options.StreamFeeds)
         {

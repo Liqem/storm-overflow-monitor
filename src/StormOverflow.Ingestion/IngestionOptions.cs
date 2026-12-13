@@ -6,6 +6,9 @@ public sealed class IngestionOptions
 
     public string DatabasePath { get; set; } = "data/storm-overflow.duckdb";
 
+    /// <summary>Where to write the web app's files. Nothing is exported when this is empty.</summary>
+    public string? ExportDirectory { get; set; }
+
     /// <summary>English water companies with a feed on the National Storm Overflow Hub.</summary>
     public IList<CompanyFeed> StreamFeeds { get; init; } = [];
 
