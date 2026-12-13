@@ -2,7 +2,7 @@
 
 Tracks sewage storm overflow discharges in England and Scotland and links them to nearby rainfall.
 
-Work in progress. The ingestion pipeline is built; the scheduled export, web app and risk model are not yet.
+Work in progress. The pipeline runs hourly on GitHub Actions; the web app and risk model are not built yet.
 
 ## Data sources
 
@@ -19,6 +19,14 @@ All endpoints were checked on 13 December 2026. Their addresses are in
 SEPA asks web products to register. The pipeline batches its requests, and can send a `Referer`
 header (`Ingestion:SepaReferer`) to get its own allowance.
 
+## How it runs
+
+[Update data](.github/workflows/update-data.yml) runs every hour: it restores the database, runs the
+pipeline, saves the database again and exports the files the web app will read.
+The database is kept as an asset on a release tagged `state`, so it never enters Git history.
+
+GitHub can delay or skip scheduled runs, and disables them in a repository with no activity for 60 days.
+
 ## Run it locally
 
 You need the .NET 10 SDK.
@@ -29,8 +37,9 @@ dotnet run --project src/StormOverflow.Ingestion -- --Ingestion:DatabasePath=dat
 ```
 
 A run fetches every source, records spills in DuckDB and matches each overflow to its nearest rain
-gauges. It is safe to repeat. A source that fails is logged and skipped, and the run only returns an
-error if no overflow feed could be read.
+gauges. Add `--Ingestion:ExportDirectory=snapshot` to write the JSON files. It is safe to repeat.
+A source that fails is logged and skipped, and the run only returns an error if no overflow feed could
+be read.
 
 On Windows, keep the repository in a short path such as `C:\dev`. The test runner fails to start if
 the path to the build output is too long.
