@@ -1,0 +1,17 @@
+bin/
+obj/
+TestResults/
+coverage*/
+*.user
+.vs/
+.idea/
+
+# Local data and downloads stay out of the repository
+data/
+*.duckdb
+*.duckdb.wal
+*.zip
+*.xlsx
+*.csv
+
+.env

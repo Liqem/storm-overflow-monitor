@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/StormOverflow.Core/StormOverflow.Core.csproj" />
+    <Project Path="src/StormOverflow.Ingestion/StormOverflow.Ingestion.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/StormOverflow.Core.Tests/StormOverflow.Core.Tests.csproj" />
+    <Project Path="tests/StormOverflow.Ingestion.Tests/StormOverflow.Ingestion.Tests.csproj" />
+  </Folder>
+</Solution>
