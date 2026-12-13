@@ -1,0 +1,179 @@
+<header>
+  <h1>Storm Overflow Monitor</h1>
+  <p>Sewage storm overflow spills in England and Scotland, with local rainfall.</p>
+  @if (generatedAt()) {
+    <p class="updated">
+      Last updated <time [attr.datetime]="generatedAt()">{{ formatDateTime(generatedAt()) }}</time>
+    </p>
+  }
+</header>
+
+@for (warning of warnings(); track warning) {
+  <p class="warning" role="status">{{ warning }}</p>
+}
+
+@if (snapshot.error()) {
+  <main>
+    <div class="problem" role="alert">
+      <p>The data could not be loaded.</p>
+      <button type="button" (click)="snapshot.reload()">Try again</button>
+    </div>
+  </main>
+} @else if (snapshot.isLoading()) {
+  <main>
+    <p class="problem" role="status">Loading overflows</p>
+  </main>
+} @else {
+  <form
+    class="filters"
+    [class.open]="filtersOpen()"
+    aria-label="Filters"
+    (submit)="$event.preventDefault()"
+  >
+    <button
+      type="button"
+      class="toggle"
+      [attr.aria-expanded]="filtersOpen()"
+      (click)="filtersOpen.set(!filtersOpen())"
+    >
+      {{ filtersOpen() ? 'Hide filters' : 'Filter by company, river or date' }}
+    </button>
+    <label>
+      Water company
+      <select #company (change)="update({ company: company.value })">
+        <option value="" [selected]="!filters().company">All companies</option>
+        @for (name of companies(); track name) {
+          <option [value]="name" [selected]="filters().company === name">{{ name }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      River or water
+      <input
+        #river
+        type="search"
+        list="rivers"
+        autocomplete="off"
+        [value]="filters().river"
+        (input)="update({ river: river.value })"
+      />
+      <datalist id="rivers">
+        @for (name of rivers(); track name) {
+          <option [value]="name"></option>
+        }
+      </datalist>
+    </label>
+    <label>
+      Spilled from
+      <input
+        #from
+        type="date"
+        [min]="earliestDate()"
+        [max]="latestDate()"
+        [value]="filters().from"
+        (change)="update({ from: from.value })"
+      />
+    </label>
+    <label>
+      Spilled to
+      <input
+        #to
+        type="date"
+        [min]="earliestDate()"
+        [max]="latestDate()"
+        [value]="filters().to"
+        (change)="update({ to: to.value })"
+      />
+    </label>
+    <button type="button" class="clear" (click)="reset()">Clear filters</button>
+    <fieldset>
+      <legend>Show</legend>
+      @for (category of categories; track category.id) {
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="filters().categories.has(category.id)"
+            (change)="toggle(category.id)"
+          />
+          <span
+            class="dot"
+            [class.hollow]="category.hollow"
+            [style.--colour]="category.colour"
+          ></span>
+          {{ category.label }} ({{ counts()[category.id] }})
+        </label>
+      }
+    </fieldset>
+  </form>
+
+  <main class="layout">
+    <app-overflow-map
+      [overflows]="visible()"
+      [selectedId]="selectedId()"
+      (picked)="selectedId.set($event)"
+    />
+
+    <div class="panel">
+      @if (selected(); as current) {
+        <app-detail-panel
+          [selected]="current"
+          [asOf]="generatedAt()"
+          [collectingSince]="collectingSince()"
+          [from]="filters().from"
+          [to]="filters().to"
+          (closed)="selectedId.set(null)"
+        />
+      } @else {
+        <section aria-labelledby="results-title">
+          <h2 id="results-title">Overflows</h2>
+          <p role="status">
+            {{ visible().length }} match.
+            @if (visible().length > limit) {
+              The first {{ limit }} are listed; narrow the filters to see others.
+            }
+          </p>
+          <ul>
+            @for (item of listed(); track item.overflow.id) {
+              <li>
+                <button type="button" (click)="selectedId.set(item.overflow.id)">
+                  <span
+                    class="dot"
+                    [class.hollow]="styleOf(item.category).hollow"
+                    [style.--colour]="styleOf(item.category).colour"
+                  ></span>
+                  <span>
+                    <strong>{{ titleOf(item.overflow) }}</strong>
+                    <small>
+                      {{ styleOf(item.category).label }}. {{ item.overflow.company }},
+                      {{ item.overflow.id }}
+                    </small>
+                  </span>
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+  </main>
+}
+
+<footer>
+  <p>
+    This data is near real time and unaudited. It shows what monitors report, not water quality. Do
+    not rely on it to decide whether water is safe.
+  </p>
+  <p>
+    Overflow data: Anglian, Northumbrian, Severn Trent, South West, Southern, Thames, United
+    Utilities, Wessex and Yorkshire Water through the
+    <a href="https://www.streamwaterdata.co.uk/pages/storm-overflows-data"
+      >National Storm Overflow Hub</a
+    >
+    (CC BY 4.0), and
+    <a href="https://www.scottishwater.co.uk/Help-and-Resources/Open-Data/Overflow-Map-Data"
+      >Scottish Water</a
+    >. Rainfall: this uses Environment Agency rainfall data from the real-time data API (Beta), and
+    SEPA data, both under the Open Government Licence.
+    <a href="https://github.com/Liqem/storm-overflow-monitor">Source code</a>.
+  </p>
+</footer>

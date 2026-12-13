@@ -1,0 +1,188 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+header p {
+  margin: 0;
+}
+
+.updated {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.warning {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: #fff4ce;
+  border-bottom: 1px solid #c69200;
+}
+
+.problem {
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.filters > label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  gap: 0.15rem;
+}
+
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  float: left;
+  margin-right: 0.75rem;
+  font-size: 0.85rem;
+  padding: 0;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  min-height: 1.75rem;
+}
+
+.toggle {
+  display: none;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem);
+  height: 70vh;
+  min-height: 28rem;
+}
+
+.panel {
+  overflow: auto;
+  border-left: 1px solid var(--line);
+}
+
+.panel section {
+  padding: 0.75rem 1rem;
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+li button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 0.5rem 0.25rem;
+}
+
+small {
+  display: block;
+  color: var(--muted);
+}
+
+footer {
+  padding: 0.75rem 1rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 48rem) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 55vh auto;
+    height: auto;
+  }
+
+  .panel {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+
+  .updated {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .toggle {
+    display: block;
+    width: 100%;
+  }
+
+  .filters > label,
+  .filters > .clear {
+    display: none;
+  }
+
+  .filters.open > label {
+    display: flex;
+    flex: 1 1 9rem;
+  }
+
+  .filters.open > .clear {
+    display: block;
+  }
+
+  fieldset {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem 0.75rem;
+  }
+
+  legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
