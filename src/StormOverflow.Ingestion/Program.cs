@@ -1,1 +1,25 @@
-﻿Console.WriteLine("Hello, World!");
+using StormOverflow.Ingestion;
+using StormOverflow.Ingestion.Pipeline;
+
+var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+{
+    Args = args,
+    ContentRootPath = AppContext.BaseDirectory,
+});
+builder.Services.AddIngestion(builder.Configuration);
+
+// A relative database path is taken from where the command is run, not from the build output.
+builder.Services.PostConfigure<IngestionOptions>(o => o.DatabasePath = Path.GetFullPath(o.DatabasePath));
+
+using var host = builder.Build();
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
+{
+    e.Cancel = true;
+    cancellation.Cancel();
+};
+
+var summary = await host.Services.GetRequiredService<IngestionPipeline>().RunAsync(cancellation.Token);
+
+// A failing exit code stops the scheduled job from publishing a run that read nothing.
+return summary.HasFreshOverflows ? 0 : 1;
