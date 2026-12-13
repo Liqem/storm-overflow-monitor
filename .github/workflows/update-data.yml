@@ -1,0 +1,49 @@
+name: Update data
+
+on:
+  schedule:
+    # Hourly, away from the top of the hour when GitHub's queue is busiest.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write # to keep the database on a release
+
+# Two runs at once would each overwrite the other's history.
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Fetch, store and export
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet build src/StormOverflow.Ingestion --configuration Release
+
+      - name: Restore the database
+        run: bash scripts/state.sh restore data/storm.duckdb
+
+      - name: Run the pipeline
+        env:
+          Ingestion__SepaReferer: ${{ vars.SEPA_REFERER }}
+        run: >-
+          dotnet run --project src/StormOverflow.Ingestion --configuration Release --no-build --
+          --Ingestion:DatabasePath=data/storm.duckdb --Ingestion:ExportDirectory=snapshot
+
+      - name: Save the database
+        run: bash scripts/state.sh save data/storm.duckdb
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: snapshot
+          path: snapshot
+          retention-days: 3
