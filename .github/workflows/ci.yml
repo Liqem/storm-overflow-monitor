@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    name: Format, build, test and scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet restore
+      - run: dotnet format --verify-no-changes --no-restore
+      - run: dotnet build --no-restore --configuration Release
+      - run: >-
+          dotnet test --no-build --configuration Release
+          --collect:"XPlat Code Coverage" --results-directory coverage
+
+      - name: Require 90% line coverage
+        run: |
+          dotnet tool restore
+          dotnet reportgenerator \
+            "-reports:coverage/**/coverage.cobertura.xml" \
+            "-targetdir:coverage/report" \
+            "-reporttypes:MarkdownSummaryGithub" \
+            "-filefilters:-**/obj/**;-**/*.g.cs" \
+            "minimumCoverageThresholds:lineCoverage=90"
+
+      - name: Publish coverage summary
+        if: always()
+        run: cat coverage/report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Scan for vulnerable packages
+        run: |
+          # The command succeeds even when it finds something, so check what it says.
+          report=$(dotnet list package --vulnerable --include-transitive)
+          echo "$report"
+          ! grep -q "has the following vulnerable packages" <<<"$report"
