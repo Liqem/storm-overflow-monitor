@@ -3,7 +3,7 @@ name: Update data and site
 on:
   schedule:
     # Hourly, away from the top of the hour when GitHub's queue is busiest.
-    - cron: "17 * * * *"
+    - cron: "43 * * * *"
   workflow_dispatch:
   # Publish changes to the app or the pipeline without waiting for the next hour.
   push:
