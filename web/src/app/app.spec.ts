@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HISTORY, OVERFLOWS, RAIN, STATUS } from '../testing/fixtures';
+import { HISTORY, MODEL, OVERFLOWS, RAIN, STATUS } from '../testing/fixtures';
 import { App } from './app';
 
 /** The test environment has no canvas, so the map is given one that ignores every drawing call. */
@@ -26,7 +26,11 @@ describe('App', () => {
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    // Leaflet redraws on the next frame. Let that happen while the map still exists.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    vi.restoreAllMocks();
+  });
 
   // Not whenStable(), which would wait for requests that a test has deliberately left unanswered.
   const settle = async () => {
@@ -46,6 +50,7 @@ describe('App', () => {
   async function load(): Promise<void> {
     http.expectOne('data/overflows.json').flush(OVERFLOWS);
     http.expectOne('data/status.json').flush(STATUS);
+    http.expectOne('data/model.json').flush(MODEL);
     await settle();
   }
 
@@ -100,6 +105,47 @@ describe('App', () => {
     expect(listed()).toHaveLength(4);
   });
 
+  it('narrows the list to those at higher risk', async () => {
+    await start();
+    await load();
+    expect(page.textContent).toContain('Only higher risk in the next 24 hours (1)');
+
+    [...page.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].at(-1)!.click();
+    await settle();
+
+    expect(listed()).toEqual(['River Beta']);
+    expect(page.textContent).toContain('Estimate 62%');
+  });
+
+  it('shows an estimate with its inputs and test results', async () => {
+    await start('/?overflow=T2');
+    await load();
+    http.expectOne('data/spills/1.json').flush(HISTORY);
+    await settle();
+    http.expectOne('data/rain/ea-1.json').flush(RAIN);
+    await settle();
+
+    const text = page.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('62% chance of a spill in the next 24 hours');
+    expect(text).toContain('Higher risk');
+    expect(text).toContain('not a forecast or a warning');
+    expect(text).toContain('10 h 0 min earlier');
+    expect(text).toMatch(/This model ?50% ?40%/);
+    expect(text).toContain('right 70% of the time');
+    expect(text).toMatch(/60 to 70% ?50%/);
+  });
+
+  it('works without a model', async () => {
+    await start('/?overflow=T2');
+    http.expectOne('data/overflows.json').flush(OVERFLOWS);
+    http.expectOne('data/status.json').flush(STATUS);
+    http.expectOne('data/model.json').flush('', { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    expect(page.querySelector('#risk-title')).toBeNull();
+    expect(page.textContent).not.toContain('higher risk');
+  });
+
   it('offers a retry when the data cannot be loaded', async () => {
     await start();
     http.expectOne('data/overflows.json').flush('', { status: 500, statusText: 'Server Error' });
@@ -131,7 +177,11 @@ describe('App with a linked overflow', () => {
     });
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    // Leaflet redraws on the next frame. Let that happen while the map still exists.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    vi.restoreAllMocks();
+  });
 
   it('opens its history, chart and rainfall', async () => {
     window.history.replaceState(null, '', '/?overflow=T1');
@@ -147,6 +197,7 @@ describe('App with a linked overflow', () => {
     fixture.detectChanges();
     http.expectOne('data/overflows.json').flush(OVERFLOWS);
     http.expectOne('data/status.json').flush(STATUS);
+    http.expectOne('data/model.json').flush(MODEL);
     await settle();
     http.expectOne('data/spills/1.json').flush(HISTORY);
     await settle();

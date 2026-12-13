@@ -3,12 +3,14 @@ import { AS_OF, HISTORY, OVERFLOWS, RAIN, STATUS, overflow } from '../../testing
 import { axisMaximum, barSize, rainBars, spillBands } from './chart';
 import {
   byImportance,
+  byRisk,
   distinctSorted,
+  isFlagged,
   matchIgnoringStatus,
   noFilters,
   spilledBetween,
 } from './filters';
-import { formatDateTime, formatDay, formatDuration } from './format';
+import { formatDateTime, formatDay, formatDuration, formatPercent } from './format';
 import { warnings } from './freshness';
 import { categorise, styleOf, titleOf } from './status';
 
@@ -75,6 +77,16 @@ describe('filters', () => {
     ).toEqual(['T1', 'T2', 'T3', 'T4']);
   });
 
+  it('flags estimates at or above the threshold and ranks by them', () => {
+    expect(isFlagged(recent, 0.62)).toBe(true);
+    expect(isFlagged(recent, 0.7)).toBe(false);
+    expect(isFlagged(recent, undefined)).toBe(false);
+    expect(isFlagged(live, 0)).toBe(false);
+
+    const items = matchIgnoringStatus(OVERFLOWS.overflows, noFilters(), AS_OF);
+    expect(items.sort(byRisk)[0].overflow.id).toBe('T2');
+  });
+
   it('gives distinct values in order', () => {
     expect(distinctSorted(['b', undefined, 'a', 'b'])).toEqual(['a', 'b']);
     expect(old.watercourse).toBe('River Gamma');
@@ -87,6 +99,15 @@ describe('formatting', () => {
     // Summer time: one hour ahead of UTC.
     expect(formatDateTime('2026-07-01T12:00:00Z')).toContain('13:00');
     expect(formatDay('2026-07-01T12:00:00Z')).toBe('1 Jul');
+  });
+
+  it('rounds percentages without claiming certainty', () => {
+    expect([0, 0.004, 0.625, 0.999].map(formatPercent)).toEqual([
+      'under 1%',
+      'under 1%',
+      '63%',
+      'over 99%',
+    ]);
   });
 
   it('describes durations in the largest sensible units', () => {

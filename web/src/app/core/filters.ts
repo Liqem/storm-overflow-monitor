@@ -8,6 +8,8 @@ export interface Filters {
   from: string;
   to: string;
   categories: ReadonlySet<Category>;
+  /** Only those the model flags as at higher risk of spilling next. */
+  flaggedOnly: boolean;
 }
 
 export function noFilters(): Filters {
@@ -17,6 +19,7 @@ export function noFilters(): Filters {
     from: '',
     to: '',
     categories: new Set(CATEGORIES.map((c) => c.id)),
+    flaggedOnly: false,
   };
 }
 
@@ -65,6 +68,14 @@ export function byImportance(a: CategorisedOverflow, b: CategorisedOverflow): nu
   return (
     rank(a.category) - rank(b.category) || titleOf(a.overflow).localeCompare(titleOf(b.overflow))
   );
+}
+
+export function isFlagged(overflow: OverflowSummary, threshold: number | undefined): boolean {
+  return threshold !== undefined && overflow.risk !== undefined && overflow.risk >= threshold;
+}
+
+export function byRisk(a: CategorisedOverflow, b: CategorisedOverflow): number {
+  return (b.overflow.risk ?? 0) - (a.overflow.risk ?? 0) || byImportance(a, b);
 }
 
 export function distinctSorted(values: (string | undefined)[]): string[] {

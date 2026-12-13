@@ -13,11 +13,13 @@ import {
   CategorisedOverflow,
   Filters,
   byImportance,
+  byRisk,
   distinctSorted,
+  isFlagged,
   matchIgnoringStatus,
   noFilters,
 } from './core/filters';
-import { formatDateTime } from './core/format';
+import { formatDateTime, formatPercent } from './core/format';
 import { warnings } from './core/freshness';
 import { CATEGORIES, Category, categorise, styleOf, titleOf } from './core/status';
 import { DetailPanel } from './detail/detail-panel';
@@ -38,6 +40,10 @@ export class App {
   private readonly window = inject(DOCUMENT).defaultView!;
 
   protected readonly snapshot = rxResource({ stream: () => this.data.snapshot() });
+  private readonly modelFile = rxResource({ stream: () => this.data.model() });
+  protected readonly model = computed(() =>
+    this.modelFile.hasValue() ? (this.modelFile.value() ?? undefined) : undefined,
+  );
   protected readonly filters = signal<Filters>(noFilters());
   /** Only matters on narrow screens, where the filters are folded away to leave room for the map. */
   protected readonly filtersOpen = signal(false);
@@ -50,6 +56,7 @@ export class App {
   protected readonly titleOf = titleOf;
   protected readonly styleOf = styleOf;
   protected readonly formatDateTime = formatDateTime;
+  protected readonly formatPercent = formatPercent;
 
   private readonly loaded = computed(() =>
     this.snapshot.hasValue() ? this.snapshot.value() : undefined,
@@ -74,8 +81,16 @@ export class App {
   protected readonly earliestDate = computed(() => this.shiftDays(this.generatedAt(), -89));
   protected readonly latestDate = computed(() => this.shiftDays(this.generatedAt(), 0));
 
-  private readonly candidates = computed(() =>
+  private readonly matching = computed(() =>
     matchIgnoringStatus(this.all(), this.filters(), this.generatedAt()),
+  );
+  protected readonly flaggedCount = computed(
+    () => this.matching().filter((i) => isFlagged(i.overflow, this.model()?.threshold)).length,
+  );
+  private readonly candidates = computed(() =>
+    this.filters().flaggedOnly
+      ? this.matching().filter((i) => isFlagged(i.overflow, this.model()?.threshold))
+      : this.matching(),
   );
   protected readonly counts = computed(() => {
     const counts: Record<Category, number> = { spilling: 0, recent: 0, quiet: 0, offline: 0 };
@@ -88,7 +103,9 @@ export class App {
     this.candidates().filter((item) => this.filters().categories.has(item.category)),
   );
   protected readonly listed = computed(() =>
-    [...this.visible()].sort(byImportance).slice(0, LIST_LIMIT),
+    [...this.visible()]
+      .sort(this.filters().flaggedOnly ? byRisk : byImportance)
+      .slice(0, LIST_LIMIT),
   );
 
   /** A selection stays open even if the filters would now hide it. */

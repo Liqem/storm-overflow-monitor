@@ -103,6 +103,17 @@
           {{ category.label }} ({{ counts()[category.id] }})
         </label>
       }
+      @if (model()) {
+        <label class="check">
+          <input
+            type="checkbox"
+            [checked]="filters().flaggedOnly"
+            (change)="update({ flaggedOnly: !filters().flaggedOnly })"
+          />
+          <span class="dot ring"></span>
+          Only higher risk in the next 24 hours ({{ flaggedCount() }})
+        </label>
+      }
     </fieldset>
   </form>
 
@@ -110,6 +121,7 @@
     <app-overflow-map
       [overflows]="visible()"
       [selectedId]="selectedId()"
+      [threshold]="model()?.threshold"
       (picked)="selectedId.set($event)"
     />
 
@@ -118,6 +130,7 @@
         <app-detail-panel
           [selected]="current"
           [asOf]="generatedAt()"
+          [model]="model()"
           [collectingSince]="collectingSince()"
           [from]="filters().from"
           [to]="filters().to"
@@ -146,6 +159,9 @@
                     <small>
                       {{ styleOf(item.category).label }}. {{ item.overflow.company }},
                       {{ item.overflow.id }}
+                      @if (filters().flaggedOnly && item.overflow.risk !== undefined) {
+                        . Estimate {{ formatPercent(item.overflow.risk) }}
+                      }
                     </small>
                   </span>
                 </button>
@@ -173,7 +189,8 @@
     <a href="https://www.scottishwater.co.uk/Help-and-Resources/Open-Data/Overflow-Map-Data"
       >Scottish Water</a
     >. Rainfall: this uses Environment Agency rainfall data from the real-time data API (Beta), and
-    SEPA data, both under the Open Government Licence.
+    SEPA data, both under the Open Government Licence. Spill risk estimates were trained on the
+    Environment Agency's storm overflow start and stop data (Open Government Licence).
     <a href="https://github.com/Liqem/storm-overflow-monitor">Source code</a>.
   </p>
 </footer>

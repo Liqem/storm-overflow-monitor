@@ -13,9 +13,10 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { rainBars, spillBands } from '../core/chart';
 import { DataService } from '../core/data.service';
-import { formatDateTime, formatDay, formatDuration } from '../core/format';
+import { formatDateTime, formatDay, formatDuration, formatPercent } from '../core/format';
 import { STALE_AFTER_MS } from '../core/freshness';
-import { CategorisedOverflow } from '../core/filters';
+import { CategorisedOverflow, isFlagged } from '../core/filters';
+import { ModelFile } from '../core/models';
 import { styleOf, titleOf } from '../core/status';
 import { HistoryChart } from './history-chart';
 
@@ -35,6 +36,7 @@ export class DetailPanel {
   readonly selected = input.required<CategorisedOverflow>();
   readonly asOf = input.required<string>();
   readonly collectingSince = input<string>();
+  readonly model = input<ModelFile>();
   /** The map's date filter, which the history follows when set. */
   readonly from = input('');
   readonly to = input('');
@@ -66,7 +68,13 @@ export class DetailPanel {
   protected readonly gaugeId = computed(() => {
     const chosen = this.chosenGauge();
     const gauges = this.gauges();
-    return gauges.some((g) => g.id === chosen) ? chosen! : gauges[0]?.id;
+    if (gauges.some((g) => g.id === chosen)) {
+      return chosen!;
+    }
+
+    // Start on the gauge behind the estimate: the nearest one may have sent nothing.
+    const used = this.history.hasValue() ? this.history.value().risk?.gaugeId : undefined;
+    return used ?? gauges[0]?.id;
   });
 
   protected readonly rain = rxResource({
@@ -122,6 +130,30 @@ export class DetailPanel {
     () => Date.parse(this.asOf()) - Date.parse(this.overflow().lastSeen) > STALE_AFTER_MS,
   );
 
+  protected readonly risk = computed(() =>
+    this.history.hasValue() ? this.history.value().risk : undefined,
+  );
+  protected readonly flagged = computed(() => isFlagged(this.overflow(), this.model()?.threshold));
+
+  /** Why there is no estimate, in words for a visitor. */
+  protected readonly noEstimate = computed(() => {
+    const { status, id } = this.overflow();
+    if (status === 1) {
+      return 'It is spilling now, so there is nothing to estimate.';
+    }
+
+    if (status === -1) {
+      return 'Its monitor is offline.';
+    }
+
+    return id.startsWith('SCW-')
+      ? 'There is no published spill history for Scotland to learn from.'
+      : 'There is not enough recent rainfall or spill history for this overflow.';
+  });
+
+  protected readonly formatPercent = formatPercent;
+  protected readonly formatBand = (from: number, to: number) =>
+    `${Math.round(from * 100)} to ${Math.round(to * 100)}%`;
   protected readonly formatDateTime = formatDateTime;
   protected readonly formatDay = formatDay;
   protected readonly formatDuration = formatDuration;

@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test';
-import { HISTORY, OVERFLOWS, RAIN, STATUS } from '../src/testing/fixtures';
+import { HISTORY, MODEL, OVERFLOWS, RAIN, STATUS } from '../src/testing/fixtures';
 
 const BLANK_TILE = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -11,6 +11,7 @@ async function stub(page: Page): Promise<void> {
   const files: Record<string, unknown> = {
     'overflows.json': OVERFLOWS,
     'status.json': STATUS,
+    'model.json': MODEL,
     'spills/1.json': HISTORY,
     'rain/ea-1.json': RAIN,
   };
@@ -72,6 +73,19 @@ test('filters by company, river, date and status', async ({ page, isMobile }) =>
 
   await page.getByRole('checkbox', { name: /Spilling now/ }).uncheck();
   await expect(results(page)).toHaveText(['River Beta']);
+});
+
+test('flags overflows at higher risk and explains the estimate', async ({ page }) => {
+  await page.goto('./');
+
+  await page.getByRole('checkbox', { name: /Only higher risk/ }).check();
+  await expect(results(page)).toHaveText(['River Beta']);
+  await page.getByRole('button', { name: /River Beta/ }).click();
+
+  await expect(page.getByRole('heading', { name: 'Spill risk estimate' })).toBeVisible();
+  await expect(page.getByText('not a forecast or a warning')).toBeVisible();
+  await page.getByText('How accurate is it?').click();
+  await expect(page.getByRole('row', { name: /This model/ })).toContainText('50%');
 });
 
 test('opens the overflow named in a shared link', async ({ page }) => {

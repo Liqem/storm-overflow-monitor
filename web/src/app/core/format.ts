@@ -35,3 +35,12 @@ export function formatDuration(milliseconds: number): string {
 
   return `${Math.floor(hours / 24)} days ${hours % 24} h`;
 }
+
+/** A share from 0 to 1 as a whole percentage, without claiming certainty at either end. */
+export function formatPercent(share: number): string {
+  if (share < 0.01) {
+    return 'under 1%';
+  }
+
+  return share > 0.99 ? 'over 99%' : `${Math.round(share * 100)}%`;
+}

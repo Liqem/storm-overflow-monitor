@@ -26,6 +26,118 @@
     </p>
   }
 
+  @if (model(); as tested) {
+    <section aria-labelledby="risk-title">
+      <h3 id="risk-title">Spill risk estimate</h3>
+      @if (risk(); as estimate) {
+        <p class="chance">
+          <strong>{{ formatPercent(estimate.chance) }}</strong>
+          chance of a spill in the next 24 hours
+          @if (flagged()) {
+            <span class="flag">Higher risk</span>
+          }
+        </p>
+        <p class="note">
+          An estimate from a simple model, not a forecast or a warning. It does not know what rain
+          is on the way. Overflows are flagged as higher risk from
+          {{ formatPercent(tested.threshold) }}, which is not the same as likely.
+        </p>
+        <details>
+          <summary>What it is based on</summary>
+          <dl>
+            <dt>Rain, last 6 hours</dt>
+            <dd>{{ estimate.rain6Hours }} mm</dd>
+            <dt>Rain, last 24 hours</dt>
+            <dd>{{ estimate.rain24Hours }} mm</dd>
+            <dt>Rain, 6 days before</dt>
+            <dd>{{ estimate.rainPrevious6Days }} mm</dd>
+            <dt>Last spill</dt>
+            <dd>
+              @if (estimate.hoursSinceLastSpill === undefined) {
+                None known
+              } @else {
+                {{ formatDuration(estimate.hoursSinceLastSpill * 3600000) }} earlier
+              }
+            </dd>
+            <dt>Days it usually spills</dt>
+            <dd>{{ formatPercent(estimate.spillRate) }}</dd>
+            <dt>Rain measured up to</dt>
+            <dd>{{ formatDateTime(estimate.asOf) }}</dd>
+          </dl>
+        </details>
+      } @else if (!history.isLoading()) {
+        <p class="note">No estimate. {{ noEstimate() }}</p>
+      }
+      <details>
+        <summary>How accurate is it?</summary>
+        <p>
+          Tested on English overflows from {{ formatDay(tested.testFrom) }} to
+          {{ formatDay(tested.testTo) }} 2026, a period the model did not learn from. A spill
+          followed on {{ formatPercent(tested.spillShare) }} of days. The test used checked rainfall
+          records. This site uses unchecked live readings, so it may do worse.
+        </p>
+        <div
+          class="table-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Comparison with a simple rule"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Method</th>
+                <th scope="col">Flags that were right</th>
+                <th scope="col">Spills it caught</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">This model</th>
+                <td>{{ formatPercent(tested.model.precision) }}</td>
+                <td>{{ formatPercent(tested.model.recall) }}</td>
+              </tr>
+              <tr>
+                <th scope="row">Spilled last time it rained this much</th>
+                <td>{{ formatPercent(tested.baseline.precision) }}</td>
+                <td>{{ formatPercent(tested.baseline.recall) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Flagging only as many spills as the simple rule catches, the model's flags were right
+          {{ formatPercent(tested.precisionAtBaselineRecall) }} of the time.
+        </p>
+        <div
+          class="table-scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Estimates against outcomes"
+        >
+          <table>
+            <caption>
+              What happened after each estimate
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Estimate</th>
+                <th scope="col">A spill followed</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (band of tested.calibration; track band.from) {
+                <tr>
+                  <th scope="row">{{ formatBand(band.from, band.to) }}</th>
+                  <td>{{ formatPercent(band.observed) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  }
+
   <h3>Spills and rainfall</h3>
 
   @if (filtered()) {

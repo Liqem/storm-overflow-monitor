@@ -31,6 +31,7 @@ try {
     ['list-desktop', base, '--preset=desktop'],
     ['detail-mobile', `${base}?overflow=T1`, ''],
     ['detail-desktop', `${base}?overflow=T1`, '--preset=desktop'],
+    ['estimate-mobile', `${base}?overflow=T2`, ''],
   ]) {
     const report = `test-results/lighthouse-${name}.json`;
     await run(

@@ -12,8 +12,11 @@ import {
   viewChild,
 } from '@angular/core';
 import * as L from 'leaflet';
-import { CategorisedOverflow, byImportance } from '../core/filters';
+import { CategorisedOverflow, byImportance, isFlagged } from '../core/filters';
 import { styleOf, titleOf } from '../core/status';
+
+/** Matches the ring in the key. */
+const FLAG_COLOUR = '#6a1b9a';
 
 @Component({
   selector: 'app-overflow-map',
@@ -36,6 +39,8 @@ import { styleOf, titleOf } from '../core/status';
 export class OverflowMap {
   readonly overflows = input.required<CategorisedOverflow[]>();
   readonly selectedId = input<string | null>(null);
+  /** Estimates at or above this get a ring. */
+  readonly threshold = input<number>();
   readonly picked = output<string>();
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('container');
@@ -46,7 +51,7 @@ export class OverflowMap {
 
   constructor() {
     afterNextRender(() => this.create());
-    effect(() => this.draw(this.overflows()));
+    effect(() => this.draw(this.overflows(), this.threshold()));
     effect(() => this.showSelection(this.selectedId()));
     inject(DestroyRef).onDestroy(() => this.map()?.remove());
   }
@@ -67,7 +72,7 @@ export class OverflowMap {
     this.map.set(map);
   }
 
-  private draw(overflows: CategorisedOverflow[]): void {
+  private draw(overflows: CategorisedOverflow[], threshold: number | undefined): void {
     if (!this.map()) {
       return;
     }
@@ -80,14 +85,17 @@ export class OverflowMap {
       }
 
       const style = styleOf(category);
+      const flagged = isFlagged(overflow, threshold);
       L.circleMarker([overflow.lat, overflow.lon], {
-        radius: style.radius,
-        color: style.hollow ? style.colour : '#ffffff',
-        weight: style.hollow ? 2 : 1,
+        radius: flagged ? style.radius + 2 : style.radius,
+        color: flagged ? FLAG_COLOUR : style.hollow ? style.colour : '#ffffff',
+        weight: flagged ? 3 : style.hollow ? 2 : 1,
         fillColor: style.colour,
         fillOpacity: style.hollow ? 0 : 0.95,
       })
-        .bindTooltip(`${titleOf(overflow)}: ${style.label}`)
+        .bindTooltip(
+          `${titleOf(overflow)}: ${style.label}${flagged ? '. Higher risk of spilling next' : ''}`,
+        )
         .on('click', () => this.picked.emit(overflow.id))
         .addTo(this.markers);
     }

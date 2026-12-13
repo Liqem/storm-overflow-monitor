@@ -1,6 +1,7 @@
 /** Made-up data in the shape the exporter writes, for tests only. None of it is real. */
 import type {
   HistoryFile,
+  ModelFile,
   OverflowSummary,
   OverflowsFile,
   RainSeries,
@@ -32,6 +33,7 @@ export const OVERFLOWS: OverflowsFile = {
       watercourse: 'River Beta',
       lat: 52.5,
       lon: -1.9,
+      risk: 0.62,
       lastSpillStart: '2026-03-10T01:00:00Z',
       lastSpillEnd: '2026-03-10T02:00:00Z',
       spillDays: [[day('2026-03-10'), day('2026-03-10')]],
@@ -55,6 +57,23 @@ export const STATUS: StatusFile = {
 };
 
 export const HISTORY: HistoryFile = {
+  T2: {
+    gauges: [
+      { id: 'ea-silent', km: 1 },
+      { id: 'ea-1', km: 2 },
+    ],
+    spills: [],
+    risk: {
+      chance: 0.62,
+      asOf: '2026-03-10T12:00:00Z',
+      gaugeId: 'ea-1',
+      rain6Hours: 1.2,
+      rain24Hours: 8,
+      rainPrevious6Days: 20,
+      hoursSinceLastSpill: 10,
+      spillRate: 0.15,
+    },
+  },
   T1: {
     gauges: [
       { id: 'ea-1', km: 1.2 },
@@ -65,6 +84,22 @@ export const HISTORY: HistoryFile = {
       { start: '2026-03-10T09:00:00Z' },
     ],
   },
+};
+
+export const MODEL: ModelFile = {
+  trainedAt: '2026-01-01T00:00:00Z',
+  threshold: 0.3,
+  testFrom: '2026-01-01T00:00:00Z',
+  testTo: '2026-02-28T00:00:00Z',
+  testCases: 1000,
+  spillShare: 0.1,
+  model: { precision: 0.5, recall: 0.4, calibrationError: 0.02 },
+  baseline: { precision: 0.3, recall: 0.2 },
+  precisionAtBaselineRecall: 0.7,
+  calibration: [
+    { from: 0, to: 0.1, count: 900, observed: 0.03 },
+    { from: 0.6, to: 0.7, count: 100, observed: 0.5 },
+  ],
 };
 
 export const RAIN: RainSeries = {
