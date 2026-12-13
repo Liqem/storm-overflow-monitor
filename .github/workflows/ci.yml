@@ -46,3 +46,28 @@ jobs:
           report=$(dotnet list package --vulnerable --include-transitive)
           echo "$report"
           ! grep -q "has the following vulnerable packages" <<<"$report"
+
+  web:
+    name: Web app checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npm audit
+      - run: npx prettier --check src e2e
+      - run: npm run lint
+      - run: npm test -- --no-watch --coverage
+      - run: npm run build:pages
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - run: npm run lighthouse
