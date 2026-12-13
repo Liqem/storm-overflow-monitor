@@ -7,7 +7,21 @@ Tracks sewage storm overflow discharges in England and Scotland and links them t
 The map shows which overflows are spilling now or did in the last 24 hours. Open one to see its spills
 against rainfall from a nearby gauge, or filter by water company, river and date.
 
-Work in progress: the spill risk model is not built yet.
+For quiet overflows in England it also shows an estimate of the chance of a spill in the next 24 hours.
+
+## Spill risk estimate
+
+A logistic regression on recent rainfall and each overflow's spill history, trained with ML.NET and tested
+on January to September 2026, a period it did not learn from.
+
+| Method | Flags followed by a spill | Spills caught |
+|---|---|---|
+| This model, flagging from 10% | 24.5% | 46.4% |
+| "It spilled the last time it rained this much" | 30.6% | 20.6% |
+
+Made to catch the same 20.6% as the simple rule, the model's flags were right 40.9% of the time. It is an
+estimate, not a forecast: it does not know what rain is coming, and most flags are not followed by a spill.
+The details are in the [decision record](docs/adr/0004-spill-risk-model.md).
 
 ## Data sources
 
@@ -19,6 +33,8 @@ All endpoints were checked on 13 December 2026. Their addresses are in
 | [National Storm Overflow Hub](https://www.streamwaterdata.co.uk/pages/storm-overflows-data) (Stream) | Overflow status for Anglian, Northumbrian, Severn Trent, South West, Southern, Thames, United Utilities, Wessex and Yorkshire Water | CC BY 4.0, credit each water company | No published request limit found |
 | [Scottish Water overflow map API](https://www.scottishwater.co.uk/Help-and-Resources/Open-Data/Overflow-Map-Data) | Overflow status in Scotland | "Open license"; Scottish Water must be cited | Asks users to respect rate limits and cache |
 | [Environment Agency flood-monitoring API](https://environment.data.gov.uk/flood-monitoring/doc/rainfall) | Rainfall in England | Open Government Licence v3. This uses Environment Agency rainfall data from the real-time data API (Beta) | No numeric limit published |
+| [Environment Agency storm overflow start and stop data](https://environment.data.gov.uk/dataset/e9677ac1-fd32-4ceb-88a0-2735be5f27c7) | Past spills in England, for training | Open Government Licence v3 | Annual downloads; 2026 runs to September |
+| [Environment Agency hydrology API](https://environment.data.gov.uk/hydrology/doc/reference) | Past rainfall in England, for training | Open Government Licence v3 | No numeric limit published |
 | [SEPA time series service](https://timeseriesdoc.sepa.org.uk/api-documentation/before-you-start/what-controls-there-are-on-access) | Rainfall in Scotland | Open Government Licence, credit SEPA | Daily credit allowance; anonymous access has 5000 |
 
 SEPA asks web products to register. The pipeline batches its requests, and can send a `Referer`
@@ -50,6 +66,15 @@ be read.
 On Windows, keep the repository in a short path such as `C:\dev`. The test runner fails to start if
 the path to the build output is too long.
 
+To retrain the model:
+
+```sh
+dotnet run -c Release --project src/StormOverflow.Ingestion -- train
+```
+
+This downloads about 500 MB into `data/training`, which takes around 20 minutes the first time, and writes
+`src/StormOverflow.Model/model.json`.
+
 For the web app you also need Node 24. Put an export where the development server can find it,
 then start it:
 
@@ -76,6 +101,7 @@ npm run lighthouse
 | Path | Contents |
 |---|---|
 | `src/StormOverflow.Core` | Overflows, spill detection, gauge matching |
+| `src/StormOverflow.Model` | History files, features, training, evaluation and the trained model |
 | `src/StormOverflow.Ingestion` | Feed and rainfall clients, DuckDB storage, pipeline |
 | `web/` | Angular app: map, filters and history chart |
 | `tests/` | xUnit tests, using made-up fixtures and no network |
@@ -92,3 +118,8 @@ npm run lighthouse
 - The map's background tiles come from OpenStreetMap's public server, which suits light traffic only.
 - Welsh Water has no feed on the Hub, so its overflows are not included.
 - Overflows with no rain gauge within 20 km are not matched to one.
+- The risk estimate was tested on checked rainfall records, but runs on unchecked real-time readings. Its
+  live accuracy has not been measured.
+- It uses no rainfall forecast, and above 50% it overstates the chance.
+- Offline monitors are not marked in the published history, so they count as days without a spill.
+- There is no estimate for Scotland, or for overflows without history or recent rainfall.
