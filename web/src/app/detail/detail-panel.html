@@ -1,0 +1,152 @@
+<article aria-labelledby="detail-title">
+  <button type="button" class="back" (click)="closed.emit()">Back to list</button>
+
+  <h2 id="detail-title" #heading tabindex="-1">{{ title() }}</h2>
+  <p class="status">
+    <span class="dot" [class.hollow]="style().hollow" [style.--colour]="style().colour"></span>
+    <strong>{{ style().label }}</strong>
+    @if (overflow().statusSince) {
+      <span>since {{ formatDateTime(overflow().statusSince!) }}</span>
+    }
+  </p>
+
+  <dl>
+    <dt>Company</dt>
+    <dd>{{ overflow().company }}</dd>
+    <dt>Water</dt>
+    <dd>{{ overflow().watercourse ?? 'Not given' }}</dd>
+    <dt>Overflow ID</dt>
+    <dd>{{ overflow().id }}</dd>
+  </dl>
+
+  @if (missingFromFeed()) {
+    <p class="note">
+      This overflow has not appeared in its company's feed since
+      {{ formatDateTime(overflow().lastSeen) }}.
+    </p>
+  }
+
+  <h3>Spills and rainfall</h3>
+
+  @if (filtered()) {
+    <p class="note">Showing the dates set in the filters.</p>
+  } @else {
+    <div class="ranges" role="group" aria-label="Period shown">
+      @for (range of ranges; track range.hours) {
+        <button
+          type="button"
+          [attr.aria-pressed]="rangeHours() === range.hours"
+          (click)="rangeHours.set(range.hours)"
+        >
+          {{ range.label }}
+        </button>
+      }
+    </div>
+  }
+
+  @if (history.error()) {
+    <p class="error" role="alert">
+      The history for this overflow could not be loaded.
+      <button type="button" (click)="history.reload()">Try again</button>
+    </p>
+  } @else if (history.isLoading()) {
+    <p role="status">Loading history</p>
+  } @else {
+    @if (gauges().length === 0) {
+      <p class="note">There is no rain gauge within 20 km of this overflow.</p>
+    } @else {
+      <label class="gauge">
+        Rain gauge
+        <select #gauge [value]="gaugeId()" (change)="chooseGauge(gauge.value)">
+          @for (option of gauges(); track option.id) {
+            <option [value]="option.id" [selected]="option.id === gaugeId()">
+              {{ option.id }}, {{ option.km }} km away
+            </option>
+          }
+        </select>
+      </label>
+      @if (rain.error()) {
+        <p class="error" role="alert">No rainfall is available from this gauge for the period.</p>
+      }
+    }
+
+    <app-history-chart [bars]="bars()" [bands]="bands()" [window]="window()" />
+
+    @if (rows().length === 0) {
+      <p>No spills recorded in this period.</p>
+    } @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Spills in this period">
+        <table>
+          <caption>
+            Spills, newest first (UK time)
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Started</th>
+              <th scope="col">Stopped</th>
+              <th scope="col">Lasted</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.spill.start) {
+              <tr>
+                <td>
+                  {{ formatDateTime(row.spill.start) }}{{ row.spill.startEstimated ? ' *' : '' }}
+                </td>
+                <td>
+                  @if (row.spill.end) {
+                    {{ formatDateTime(row.spill.end) }}{{ row.spill.endEstimated ? ' *' : '' }}
+                  } @else {
+                    Still going
+                  }
+                </td>
+                <td>{{ formatDuration(row.duration) }}{{ row.long ? ' !' : '' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (anyEstimated()) {
+        <p class="note">
+          * Estimated from when this site saw the change, not reported by the company.
+        </p>
+      }
+      @if (anyLong()) {
+        <p class="note">
+          ! Longer than a week. This can be a real continuous discharge or a faulty monitor.
+        </p>
+      }
+    }
+
+    @if (wetPeriods().length > 0) {
+      <details>
+        <summary>Rainfall figures</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Rainfall in this period">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Period starting</th>
+                <th scope="col">Rain (mm)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (bar of wetPeriods(); track bar.start) {
+                <tr>
+                  <td>{{ formatDateTime(bar.start) }}</td>
+                  <td>{{ bar.millimetres!.toFixed(1) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </details>
+    }
+  }
+
+  @if (collectingSince()) {
+    <p class="note">
+      This site has been collecting since {{ formatDateTime(collectingSince()!) }}. Earlier history
+      is incomplete: it holds only what each feed was still reporting then.
+    </p>
+  }
+</article>
