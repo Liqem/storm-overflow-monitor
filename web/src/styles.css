@@ -1,0 +1,75 @@
+@import 'leaflet/dist/leaflet.css';
+
+:root {
+  color-scheme: light;
+  --ink: #1f2124;
+  --muted: #4d5156;
+  --line: #dadce0;
+}
+
+body {
+  margin: 0;
+  font:
+    16px/1.45 system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  color: var(--ink);
+  background: #fff;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+input[type='date'],
+input[type='search'],
+select {
+  min-height: 2.25rem;
+  border: 1px solid #80868b;
+  border-radius: 4px;
+  background: #fff;
+  padding: 0.2rem 0.5rem;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: #0b57a4;
+}
+
+:focus-visible {
+  outline: 3px solid #0b57a4;
+  outline-offset: 1px;
+}
+
+.dot {
+  flex: none;
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--colour);
+}
+
+.dot.hollow {
+  background: #fff;
+  border: 2px solid var(--colour);
+  box-sizing: border-box;
+}
+
+.note {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.error {
+  color: #8c1d18;
+}
