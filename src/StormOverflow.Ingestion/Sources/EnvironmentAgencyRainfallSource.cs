@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using StormOverflow.Core.Rainfall;
+using StormOverflow.Ingestion.Export;
 
 namespace StormOverflow.Ingestion.Sources;
 
@@ -13,6 +14,8 @@ public sealed class EnvironmentAgencyRainfallSource(HttpClient http, Uri baseUrl
     private const string FifteenMinuteSuffix = "-t-15_min-mm";
 
     public string Name => "Environment Agency";
+
+    public HistoryNeed? History => new(Prefix, RiskEstimator.RainNeeded);
 
     public async Task<RainfallBatch> FetchAsync(DateTimeOffset since, CancellationToken cancellationToken)
     {

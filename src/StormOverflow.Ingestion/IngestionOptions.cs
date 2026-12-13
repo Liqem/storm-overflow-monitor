@@ -28,6 +28,12 @@ public sealed class IngestionOptions
 
     public int RainRetentionDays { get; set; } = 90;
 
+    /// <summary>
+    /// The trained spill risk model, next to the program unless a full path is given. No estimates are
+    /// made if there is no file.
+    /// </summary>
+    public string ModelPath { get; set; } = "model.json";
+
     public int GaugesPerOverflow { get; set; } = 3;
 
     public double MaxGaugeDistanceKm { get; set; } = 20;

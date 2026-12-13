@@ -1,3 +1,4 @@
+using DuckDB.NET.Data;
 using StormOverflow.Core.Rainfall;
 using StormOverflow.Core.Spills;
 
@@ -64,6 +65,18 @@ public sealed partial class SpillStore
         ORDER BY gauge_id, hour_utc
         """,
         reader => new HourlyRain(reader.GetString(0), Utc(reader.GetDateTime(1)), reader.GetDouble(2)));
+
+    public IReadOnlyList<RainReading> LoadRainSince(DateTimeOffset since) => Query(
+        "SELECT gauge_id, time_utc, millimetres FROM rain_readings WHERE time_utc > $since",
+        reader => new RainReading(reader.GetString(0), Utc(reader.GetDateTime(1)), reader.GetDouble(2)),
+        new DuckDBParameter("since", since.UtcDateTime));
+
+    /// <summary>The oldest reading held from gauges whose ids start with <paramref name="prefix"/>.</summary>
+    public DateTimeOffset? EarliestRain(string prefix) => Query(
+        "SELECT min(time_utc) FROM rain_readings WHERE starts_with(gauge_id, $prefix)",
+        reader => reader.IsDBNull(0) ? (DateTimeOffset?)null : Utc(reader.GetDateTime(0)),
+        new DuckDBParameter("prefix", prefix))
+        .FirstOrDefault();
 
     public DateTimeOffset? CollectingSince() =>
         Query("SELECT started_utc FROM collection", reader => Utc(reader.GetDateTime(0)))

@@ -45,7 +45,7 @@ public sealed class IngestionPipeline(
         var rainfallResults = await RunSourcesAsync(
             rainfallSources,
             s => s.Name,
-            s => s.FetchAsync(since, cancellationToken),
+            s => s.FetchAsync(Since(s, since, now), cancellationToken),
             SaveRainfall,
             now,
             cancellationToken);
@@ -54,6 +54,21 @@ public sealed class IngestionPipeline(
         store.Prune(now.AddDays(-settings.RainRetentionDays), now - RunHistory);
 
         return new RunSummary(overflowResults, rainfallResults);
+    }
+
+    /// <summary>Reaches further back once, when the model needs more rainfall than is stored.</summary>
+    private DateTimeOffset Since(IRainfallSource source, DateTimeOffset usual, DateTimeOffset now)
+    {
+        if (source.History is not { } need)
+        {
+            return usual;
+        }
+
+        // A day of slack, so that the oldest readings ageing past the mark does not fetch it all again.
+        var earliest = store.EarliestRain(need.GaugePrefix);
+        return earliest is { } held && held <= now - need.Length + TimeSpan.FromDays(1)
+            ? usual
+            : new DateTimeOffset((now - need.Length).UtcDateTime.Date, TimeSpan.Zero);
     }
 
     /// <summary>Fetches every source at once, then saves them one at a time. One failure does not stop the rest.</summary>

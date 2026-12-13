@@ -178,6 +178,20 @@ public sealed class StorageAndPipelineTests : IDisposable
         Assert.Equal(TimeSpan.Zero, events[1].Start.Offset);
     }
 
+    [Fact]
+    public async Task ReachesFurtherBackOnceForRainfallTheModelNeeds()
+    {
+        _overflows.Readings = [Discharging("A1")];
+        _rainfall.History = new HistoryNeed("test:", TimeSpan.FromDays(8));
+        _rainfall.Readings = [new RainReading("test:1", Noon.AddDays(-8), 0.2)];
+
+        await Pipeline().RunAsync(default);
+        await Pipeline().RunAsync(default);
+
+        var midnight = new DateTimeOffset(Noon.UtcDateTime.Date, TimeSpan.Zero);
+        Assert.Equal([midnight.AddDays(-8), midnight.AddDays(-1)], _rainfall.Asked);
+    }
+
     private sealed class FakeOverflowSource : IOverflowSource
     {
         public string Name => "Test Water";
@@ -196,14 +210,21 @@ public sealed class StorageAndPipelineTests : IDisposable
 
         public Exception? Failure { get; set; }
 
+        public HistoryNeed? History { get; set; }
+
+        public List<DateTimeOffset> Asked { get; } = [];
+
         public IReadOnlyList<RainReading> Readings { get; set; } =
             [new RainReading("test:1", Noon, 0.2), new RainReading("test:1", Noon, 0.2)];
 
-        public Task<RainfallBatch> FetchAsync(DateTimeOffset since, CancellationToken cancellationToken) =>
-            Failure is null
+        public Task<RainfallBatch> FetchAsync(DateTimeOffset since, CancellationToken cancellationToken)
+        {
+            Asked.Add(since);
+            return Failure is null
                 ? Task.FromResult(new RainfallBatch(
                     [new RainGauge("test:1", Name, null, new GeoPoint(50.73, -3.53))],
                     Readings))
                 : throw Failure;
+        }
     }
 }

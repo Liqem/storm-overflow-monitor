@@ -26,6 +26,13 @@ public static class ServiceRegistration
         services.AddSingleton(sp => new SpillStore(sp.GetRequiredService<IOptions<IngestionOptions>>().Value.DatabasePath));
         services.AddSingleton<IngestionPipeline>();
         services.AddSingleton<SnapshotExporter>();
+        services.AddSingleton(sp =>
+        {
+            var path = sp.GetRequiredService<IOptions<IngestionOptions>>().Value.ModelPath;
+            var file = Path.Combine(AppContext.BaseDirectory, path);
+            return new RiskEstimator(File.Exists(file) ? RiskModel.Load(file) : null);
+        });
+
         services.Configure<TrainingOptions>(configuration.GetSection(TrainingOptions.SectionName));
         services.AddSingleton<TrainingRun>();
         AddClient(services, TrainingRun.ClientName);

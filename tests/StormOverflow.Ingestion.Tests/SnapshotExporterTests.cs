@@ -70,7 +70,7 @@ public sealed class SnapshotExporterTests : IDisposable
         _store.RecordRun("Test Water", Noon, false, 0, "secret detail");
     }
 
-    private void Export() => new SnapshotExporter(_store, new FakeTimeProvider(Noon)).Export(_output);
+    private void Export() => new SnapshotExporter(_store, new FakeTimeProvider(Noon), new RiskEstimator(null)).Export(_output);
 
     private JsonElement Read(params string[] path) =>
         JsonDocument.Parse(File.ReadAllText(Path.Combine([_output, .. path]))).RootElement;

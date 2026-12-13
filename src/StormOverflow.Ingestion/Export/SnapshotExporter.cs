@@ -4,15 +4,17 @@ using System.Text.Json.Serialization;
 using StormOverflow.Core.Rainfall;
 using StormOverflow.Core.Spills;
 using StormOverflow.Ingestion.Storage;
+using StormOverflow.Model.Features;
 
 namespace StormOverflow.Ingestion.Export;
 
 /// <summary>
 /// Writes the static files the web app reads:
 /// status.json (how fresh each source is), overflows.json (everything the map needs),
-/// spills/{bucket}.json (history and matched gauges) and rain/{gauge}.json (hourly totals).
+/// spills/{bucket}.json (history, matched gauges and the inputs to each estimate), rain/{gauge}.json (hourly
+/// totals) and, when there is a trained model, model.json (how well it did in testing).
 /// </summary>
-public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
+public sealed class SnapshotExporter(SpillStore store, TimeProvider time, RiskEstimator estimator)
 {
     /// <summary>History is split so opening one overflow downloads only a small part of it.</summary>
     public const int Buckets = 128;
@@ -33,6 +35,7 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
         var overflows = store.LoadOverflows();
         var events = store.LoadAllEvents();
         var matches = store.LoadGaugeMatches();
+        var estimates = Estimate(overflows, events, matches, generatedAt);
 
         // Only the folders this class owns are cleared, so stale files from an earlier export cannot linger.
         var spillDirectory = Recreate(Path.Combine(directory, "spills"));
@@ -46,7 +49,10 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
 
         Write(Path.Combine(directory, "overflows.json"), new OverflowsFile(
             generatedAt,
-            [.. overflows.Select(o => Summarise(o, events[o.OverflowId], generatedAt))]));
+            [.. overflows.Select(o => Summarise(
+                o, events[o.OverflowId], estimates.GetValueOrDefault(o.OverflowId), generatedAt))]));
+
+        WriteModel(Path.Combine(directory, "model.json"));
 
         foreach (var bucket in overflows.GroupBy(o => Bucket(o.OverflowId)))
         {
@@ -54,7 +60,8 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
                 Path.Combine(spillDirectory, $"{bucket.Key}.json"),
                 bucket.ToDictionary(
                     o => o.OverflowId,
-                    o => History(matches[o.OverflowId], events[o.OverflowId]),
+                    o => History(
+                        matches[o.OverflowId], events[o.OverflowId], estimates.GetValueOrDefault(o.OverflowId)),
                     StringComparer.Ordinal));
         }
 
@@ -90,7 +97,64 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
         return string.Concat(gaugeId.Select(c => char.IsAsciiLetterOrDigit(c) || c == '_' ? c : '-'));
     }
 
-    private static OverflowSummary Summarise(OverflowRow overflow, IEnumerable<SpillEvent> events, DateTime now)
+    private Dictionary<string, RiskEstimate> Estimate(
+        IReadOnlyList<OverflowRow> overflows,
+        ILookup<string, SpillEvent> events,
+        ILookup<string, GaugeMatch> matches,
+        DateTime generatedAt)
+    {
+        var estimates = new Dictionary<string, RiskEstimate>(StringComparer.Ordinal);
+        if (estimator.Model is null)
+        {
+            return estimates;
+        }
+
+        var now = new DateTimeOffset(generatedAt, TimeSpan.Zero);
+        var rain = store.LoadRainSince(now - RiskEstimator.RainNeeded)
+            .GroupBy(r => r.GaugeId)
+            .ToDictionary(g => g.Key, g => new RainTimeline(g), StringComparer.Ordinal);
+
+        foreach (var overflow in overflows)
+        {
+            var estimate = estimator.Estimate(
+                overflow, events[overflow.OverflowId], matches[overflow.OverflowId], rain, now);
+            if (estimate is not null)
+            {
+                estimates.Add(overflow.OverflowId, estimate with { GaugeId = PublicGaugeId(estimate.GaugeId) });
+            }
+        }
+
+        return estimates;
+    }
+
+    /// <summary>The model's test results, without the per-overflow table the pipeline uses.</summary>
+    private void WriteModel(string path)
+    {
+        // A file left by an earlier export would describe a model that is no longer there.
+        File.Delete(path);
+        if (estimator.Model is { } model)
+        {
+            Write(path, new ModelFile(
+                model.TrainedAt.UtcDateTime,
+                model.Threshold,
+                model.Report.Periods.TestFrom.UtcDateTime,
+                model.Report.Periods.End.UtcDateTime.AddDays(-1),
+                model.Report.Model.Cases,
+                model.Report.Model.SpillShare,
+                new MethodScores(
+                    model.Report.Model.Precision, model.Report.Model.Recall, model.Report.Model.CalibrationError),
+                new MethodScores(model.Report.Baseline.Precision, model.Report.Baseline.Recall, null),
+                model.Report.PrecisionAtBaselineRecall,
+                [.. (model.Report.Model.Calibration ?? []).Select(
+                    b => new Band(b.From, b.To, b.Count, Math.Round(b.Observed, 3)))]));
+        }
+    }
+
+    private static OverflowSummary Summarise(
+        OverflowRow overflow,
+        IEnumerable<SpillEvent> events,
+        RiskEstimate? estimate,
+        DateTime now)
     {
         var latest = events.LastOrDefault();
 
@@ -107,6 +171,7 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
             latest?.Start.UtcDateTime,
             latest?.End?.UtcDateTime,
             SpillDays(events, now),
+            estimate?.Chance,
             Bucket(overflow.OverflowId));
     }
 
@@ -141,13 +206,17 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
         return ranges.Count > 0 ? ranges : null;
     }
 
-    private static OverflowHistory History(IEnumerable<GaugeMatch> matches, IEnumerable<SpillEvent> events) => new(
+    private static OverflowHistory History(
+        IEnumerable<GaugeMatch> matches,
+        IEnumerable<SpillEvent> events,
+        RiskEstimate? estimate) => new(
         [.. matches.Select(m => new MatchedGauge(PublicGaugeId(m.GaugeId), Math.Round(m.DistanceKm, 1)))],
         [.. events.Select(e => new Spill(
             e.Start.UtcDateTime,
             e.End?.UtcDateTime,
             e.StartIsEstimated ? true : null,
-            e.EndIsEstimated ? true : null))]);
+            e.EndIsEstimated ? true : null))],
+        estimate);
 
     /// <summary>One value per hour from the first hour held, with null where a gauge sent nothing.</summary>
     private static RainSeries Series(RainGauge gauge, IReadOnlyList<HourlyRain> hours)
@@ -205,9 +274,29 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
         DateTime? LastSpillStart,
         DateTime? LastSpillEnd,
         IReadOnlyList<int[]>? SpillDays,
+        double? Risk,
         int Bucket);
 
-    private sealed record OverflowHistory(IReadOnlyList<MatchedGauge> Gauges, IReadOnlyList<Spill> Spills);
+    private sealed record OverflowHistory(
+        IReadOnlyList<MatchedGauge> Gauges,
+        IReadOnlyList<Spill> Spills,
+        RiskEstimate? Risk);
+
+    private sealed record ModelFile(
+        DateTime TrainedAt,
+        double Threshold,
+        DateTime TestFrom,
+        DateTime TestTo,
+        long TestCases,
+        double SpillShare,
+        MethodScores Model,
+        MethodScores Baseline,
+        double PrecisionAtBaselineRecall,
+        IReadOnlyList<Band> Calibration);
+
+    private sealed record Band(double From, double To, long Count, double Observed);
+
+    private sealed record MethodScores(double Precision, double Recall, double? CalibrationError);
 
     private sealed record MatchedGauge(string Id, double Km);
 

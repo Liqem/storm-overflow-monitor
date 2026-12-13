@@ -14,9 +14,18 @@ public interface IOverflowSource
 
 public sealed record RainfallBatch(IReadOnlyList<RainGauge> Gauges, IReadOnlyList<RainReading> Readings);
 
+/// <param name="GaugePrefix">How this source's gauge ids start.</param>
+public sealed record HistoryNeed(string GaugePrefix, TimeSpan Length);
+
 public interface IRainfallSource
 {
     string Name { get; }
+
+    /// <summary>
+    /// Set for a source whose readings feed the model. When the database holds less than
+    /// <see cref="History"/> of them, one run reaches that far back.
+    /// </summary>
+    HistoryNeed? History => null;
 
     /// <summary>Returns the source's gauges and their readings from <paramref name="since"/> onwards.</summary>
     Task<RainfallBatch> FetchAsync(DateTimeOffset since, CancellationToken cancellationToken);
