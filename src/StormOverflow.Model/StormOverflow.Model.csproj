@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\StormOverflow.Core\StormOverflow.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML" Version="6.0.0" />
+    <PackageReference Include="Sylvan.Data.Csv" Version="1.4.4" />
+    <PackageReference Include="Sylvan.Data.Excel" Version="0.5.8" />
+  </ItemGroup>
+
+  <!-- The trained model travels with whatever uses this library. -->
+  <ItemGroup>
+    <None Update="model.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -2,9 +2,11 @@
   <Folder Name="/src/">
     <Project Path="src/StormOverflow.Core/StormOverflow.Core.csproj" />
     <Project Path="src/StormOverflow.Ingestion/StormOverflow.Ingestion.csproj" />
+    <Project Path="src/StormOverflow.Model/StormOverflow.Model.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StormOverflow.Core.Tests/StormOverflow.Core.Tests.csproj" />
     <Project Path="tests/StormOverflow.Ingestion.Tests/StormOverflow.Ingestion.Tests.csproj" />
+    <Project Path="tests/StormOverflow.Model.Tests/StormOverflow.Model.Tests.csproj" />
   </Folder>
 </Solution>
