@@ -97,6 +97,47 @@ public sealed class SnapshotExporterTests : IDisposable
     }
 
     [Fact]
+    public void RecentSpillDaysAreListedAsMergedRanges()
+    {
+        Seed();
+        var today = (int)(Noon - DateTimeOffset.UnixEpoch).TotalDays;
+        _store.SaveOverflows(
+            [new OverflowReading { OverflowId = "A3", Company = "Test Water", Status = MonitorStatus.Discharging }],
+            new Dictionary<string, IReadOnlyList<SpillEvent>>
+            {
+                ["A3"] =
+                [
+                    new SpillEvent { OverflowId = "A3", Start = Noon.AddDays(-200), End = Noon.AddDays(-199) },
+                    new SpillEvent { OverflowId = "A3", Start = Noon.AddDays(-100), End = Noon.AddDays(-88) },
+                    new SpillEvent { OverflowId = "A3", Start = Noon.AddDays(-5), End = Noon.AddDays(-4) },
+                    new SpillEvent { OverflowId = "A3", Start = Noon.AddDays(-3) },
+                ],
+            },
+            Noon);
+
+        Export();
+
+        var overflows = Read("overflows.json").GetProperty("overflows");
+        var days = overflows.EnumerateArray().Single(o => o.GetProperty("id").GetString() == "A3")
+            .GetProperty("spillDays").EnumerateArray()
+            .Select(range => (range[0].GetInt32(), range[1].GetInt32()));
+        Assert.Equal([(today - 89, today - 88), (today - 5, today)], days);
+        Assert.False(overflows[1].TryGetProperty("spillDays", out _));
+    }
+
+    [Fact]
+    public void TheDateCollectionBeganSurvivesPruning()
+    {
+        Seed();
+        _store.Prune(Noon, Noon.AddDays(1));
+        _store.RecordRun("Test Water", Noon.AddDays(40), true, 2, null);
+
+        Export();
+
+        Assert.Equal("2026-03-01T11:00:00Z", Read("status.json").GetProperty("collectingSince").GetString());
+    }
+
+    [Fact]
     public void HistoryIsFoundInTheOverflowsBucket()
     {
         Seed();

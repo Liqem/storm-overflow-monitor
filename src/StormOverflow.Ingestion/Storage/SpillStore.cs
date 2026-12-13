@@ -57,6 +57,7 @@ public sealed partial class SpillStore : IDisposable
             CREATE TABLE IF NOT EXISTS source_runs (
                 source VARCHAR NOT NULL, run_utc TIMESTAMP NOT NULL, succeeded BOOLEAN NOT NULL,
                 records INTEGER NOT NULL, message VARCHAR);
+            CREATE TABLE IF NOT EXISTS collection (started_utc TIMESTAMP NOT NULL);
             """);
     }
 
@@ -184,13 +185,23 @@ public sealed partial class SpillStore : IDisposable
         transaction.Commit();
     }
 
-    public void RecordRun(string source, DateTimeOffset runAt, bool succeeded, int records, string? message) =>
+    public void RecordRun(string source, DateTimeOffset runAt, bool succeeded, int records, string? message)
+    {
         Append("source_runs", [source], (row, name) => row
             .AppendValue(name)
             .AppendValue((DateTime?)runAt.UtcDateTime)
             .AppendValue((bool?)succeeded)
             .AppendValue((int?)records)
             .AppendValue(message));
+
+        // Run history is pruned, so the date collection began is kept separately.
+        Execute(
+            """
+            INSERT INTO collection
+            SELECT min(run_utc) FROM source_runs
+            HAVING min(run_utc) IS NOT NULL AND NOT EXISTS (SELECT 1 FROM collection)
+            """);
+    }
 
     public void Prune(DateTimeOffset rainBefore, DateTimeOffset runsBefore)
     {

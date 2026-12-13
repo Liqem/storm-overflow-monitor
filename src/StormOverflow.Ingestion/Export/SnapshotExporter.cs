@@ -17,6 +17,9 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
     /// <summary>History is split so opening one overflow downloads only a small part of it.</summary>
     public const int Buckets = 128;
 
+    /// <summary>How far back the map's date filter can look.</summary>
+    public const int SpillDayWindow = 90;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -37,12 +40,13 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
 
         Write(Path.Combine(directory, "status.json"), new StatusFile(
             generatedAt,
+            store.CollectingSince()?.UtcDateTime,
             [.. store.LoadSourceStatus().Select(s => new SourceStatus(
                 s.Source, s.Succeeded, s.LastAttempt.UtcDateTime, s.LastSuccess?.UtcDateTime))]));
 
         Write(Path.Combine(directory, "overflows.json"), new OverflowsFile(
             generatedAt,
-            [.. overflows.Select(o => Summarise(o, events[o.OverflowId]))]));
+            [.. overflows.Select(o => Summarise(o, events[o.OverflowId], generatedAt))]));
 
         foreach (var bucket in overflows.GroupBy(o => Bucket(o.OverflowId)))
         {
@@ -86,7 +90,7 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
         return string.Concat(gaugeId.Select(c => char.IsAsciiLetterOrDigit(c) || c == '_' ? c : '-'));
     }
 
-    private static OverflowSummary Summarise(OverflowRow overflow, IEnumerable<SpillEvent> events)
+    private static OverflowSummary Summarise(OverflowRow overflow, IEnumerable<SpillEvent> events, DateTime now)
     {
         var latest = events.LastOrDefault();
 
@@ -102,7 +106,39 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
             overflow.LastSeen.UtcDateTime,
             latest?.Start.UtcDateTime,
             latest?.End?.UtcDateTime,
+            SpillDays(events, now),
             Bucket(overflow.OverflowId));
+    }
+
+    /// <summary>
+    /// The days with any discharge in the recent window, as [first, last] ranges of days since 1 January 1970.
+    /// </summary>
+    private static List<int[]>? SpillDays(IEnumerable<SpillEvent> events, DateTime now)
+    {
+        static int Day(DateTime value) => (int)(value - DateTime.UnixEpoch).TotalDays;
+
+        var earliest = Day(now) - SpillDayWindow + 1;
+        var ranges = new List<int[]>();
+        foreach (var spill in events)
+        {
+            var first = Math.Max(Day(spill.Start.UtcDateTime), earliest);
+            var last = Day(spill.End?.UtcDateTime ?? now);
+            if (last < earliest)
+            {
+                continue;
+            }
+
+            if (ranges.Count > 0 && first <= ranges[^1][1] + 1)
+            {
+                ranges[^1][1] = Math.Max(ranges[^1][1], last);
+            }
+            else
+            {
+                ranges.Add([first, last]);
+            }
+        }
+
+        return ranges.Count > 0 ? ranges : null;
     }
 
     private static OverflowHistory History(IEnumerable<GaugeMatch> matches, IEnumerable<SpillEvent> events) => new(
@@ -146,7 +182,10 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
         JsonSerializer.Serialize(stream, value, Json);
     }
 
-    private sealed record StatusFile(DateTime GeneratedAt, IReadOnlyList<SourceStatus> Sources);
+    private sealed record StatusFile(
+        DateTime GeneratedAt,
+        DateTime? CollectingSince,
+        IReadOnlyList<SourceStatus> Sources);
 
     // Error messages are left out: they are for the run log, not for visitors.
     private sealed record SourceStatus(string Name, bool Succeeded, DateTime LastAttempt, DateTime? LastSuccess);
@@ -165,6 +204,7 @@ public sealed class SnapshotExporter(SpillStore store, TimeProvider time)
         DateTime LastSeen,
         DateTime? LastSpillStart,
         DateTime? LastSpillEnd,
+        IReadOnlyList<int[]>? SpillDays,
         int Bucket);
 
     private sealed record OverflowHistory(IReadOnlyList<MatchedGauge> Gauges, IReadOnlyList<Spill> Spills);

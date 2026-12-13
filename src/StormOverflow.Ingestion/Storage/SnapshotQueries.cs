@@ -65,6 +65,11 @@ public sealed partial class SpillStore
         """,
         reader => new HourlyRain(reader.GetString(0), Utc(reader.GetDateTime(1)), reader.GetDouble(2)));
 
+    public DateTimeOffset? CollectingSince() =>
+        Query("SELECT started_utc FROM collection", reader => Utc(reader.GetDateTime(0)))
+            .Select(value => (DateTimeOffset?)value)
+            .FirstOrDefault();
+
     public IReadOnlyList<SourceStatusRow> LoadSourceStatus() => Query(
         """
         SELECT source, max(run_utc), arg_max(succeeded, run_utc), max(run_utc) FILTER (WHERE succeeded)
