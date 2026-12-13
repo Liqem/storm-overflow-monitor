@@ -2,6 +2,8 @@ using Microsoft.Extensions.Options;
 using StormOverflow.Ingestion;
 using StormOverflow.Ingestion.Export;
 using StormOverflow.Ingestion.Pipeline;
+using StormOverflow.Ingestion.Training;
+using StormOverflow.Model.Training;
 
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
 {
@@ -20,6 +22,13 @@ Console.CancelKeyPress += (_, e) =>
     e.Cancel = true;
     cancellation.Cancel();
 };
+
+// "train" rebuilds the spill risk model. Without it, the program collects the latest data.
+if (args is ["train", ..])
+{
+    await host.Services.GetRequiredService<TrainingRun>().RunAsync(Periods.Default, cancellation.Token);
+    return 0;
+}
 
 var summary = await host.Services.GetRequiredService<IngestionPipeline>().RunAsync(cancellation.Token);
 

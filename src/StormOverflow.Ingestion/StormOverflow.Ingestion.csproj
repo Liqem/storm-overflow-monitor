@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\StormOverflow.Core\StormOverflow.Core.csproj" />
+    <ProjectReference Include="..\StormOverflow.Model\StormOverflow.Model.csproj" />
   </ItemGroup>
 
   <ItemGroup>

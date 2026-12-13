@@ -5,6 +5,8 @@ using StormOverflow.Ingestion.Export;
 using StormOverflow.Ingestion.Pipeline;
 using StormOverflow.Ingestion.Sources;
 using StormOverflow.Ingestion.Storage;
+using StormOverflow.Ingestion.Training;
+using StormOverflow.Model;
 
 namespace StormOverflow.Ingestion;
 
@@ -24,6 +26,9 @@ public static class ServiceRegistration
         services.AddSingleton(sp => new SpillStore(sp.GetRequiredService<IOptions<IngestionOptions>>().Value.DatabasePath));
         services.AddSingleton<IngestionPipeline>();
         services.AddSingleton<SnapshotExporter>();
+        services.Configure<TrainingOptions>(configuration.GetSection(TrainingOptions.SectionName));
+        services.AddSingleton<TrainingRun>();
+        AddClient(services, TrainingRun.ClientName);
 
         foreach (var feed in options.StreamFeeds)
         {
