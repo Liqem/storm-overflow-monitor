@@ -14,7 +14,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { rainBars, spillBands } from '../core/chart';
 import { DataService } from '../core/data.service';
 import { formatDateTime, formatDay, formatDuration, formatPercent } from '../core/format';
-import { STALE_AFTER_MS } from '../core/freshness';
+import { MISSING_FROM_FEED_AFTER_MS } from '../core/freshness';
 import { CategorisedOverflow, isFlagged } from '../core/filters';
 import { ModelFile } from '../core/models';
 import { styleOf, titleOf } from '../core/status';
@@ -127,7 +127,8 @@ export class DetailPanel {
   protected readonly anyLong = computed(() => this.rows().some((r) => r.long));
 
   protected readonly missingFromFeed = computed(
-    () => Date.parse(this.asOf()) - Date.parse(this.overflow().lastSeen) > STALE_AFTER_MS,
+    () =>
+      Date.parse(this.asOf()) - Date.parse(this.overflow().lastSeen) > MISSING_FROM_FEED_AFTER_MS,
   );
 
   protected readonly risk = computed(() =>
@@ -139,7 +140,7 @@ export class DetailPanel {
   protected readonly noEstimate = computed(() => {
     const { status, id } = this.overflow();
     if (status === 1) {
-      return 'It is spilling now, so there is nothing to estimate.';
+      return 'It was spilling at the last update, so there is nothing to estimate.';
     }
 
     if (status === -1) {
