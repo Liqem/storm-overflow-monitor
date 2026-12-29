@@ -71,7 +71,7 @@ test('filters by company, river, date and status', async ({ page, isMobile }) =>
   await page.getByLabel('Spilled from').fill('2026-03-05');
   await expect(results(page)).toHaveText(['River Alpha', 'River Beta']);
 
-  await page.getByRole('checkbox', { name: /Spilling now/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Spilling at last update/ }).uncheck();
   await expect(results(page)).toHaveText(['River Beta']);
 });
 
