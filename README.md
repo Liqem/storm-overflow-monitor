@@ -4,7 +4,7 @@ Tracks sewage storm overflow discharges in England and Scotland and links them t
 
 **[Open the live map](https://liqem.github.io/storm-overflow-monitor/)**
 
-The map shows which overflows are spilling now or did in the last 24 hours. Open one to see its spills
+The map shows which overflows were spilling at the last update or did in the 24 hours before it. Open one to see its spills
 against rainfall from a nearby gauge, or filter by water company, river and date.
 
 For quiet overflows in England it also shows an estimate of the chance of a spill in the next 24 hours.
@@ -42,7 +42,8 @@ header (`Ingestion:SepaReferer`) to get its own allowance.
 
 ## How it runs
 
-[Update data](.github/workflows/update-data.yml) runs every hour: it restores the database, runs the
+[Update data](.github/workflows/update-data.yml) is scheduled hourly, but GitHub often delays it, so updates
+usually arrive every 3 to 10 hours. Each run restores the database, runs the
 pipeline, saves the database again, exports JSON files and publishes them with the web app to GitHub Pages.
 There is no server: the browser reads those files directly.
 The database is kept as an asset on a release tagged `state`, so it never enters Git history.

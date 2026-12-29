@@ -13,7 +13,7 @@ export interface CategoryStyle {
 
 /** Listed in order of importance: the first is drawn on top and listed first. */
 export const CATEGORIES: readonly CategoryStyle[] = [
-  { id: 'spilling', label: 'Spilling now', colour: '#c62828', radius: 8, hollow: false },
+  { id: 'spilling', label: 'Spilling at last update', colour: '#c62828', radius: 8, hollow: false },
   { id: 'recent', label: 'Spilled in last 24 hours', colour: '#e8a200', radius: 6, hollow: false },
   { id: 'quiet', label: 'No recent spill', colour: '#2a78d6', radius: 4, hollow: false },
   { id: 'offline', label: 'Monitor offline', colour: '#5f6368', radius: 4, hollow: true },

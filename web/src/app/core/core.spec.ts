@@ -122,7 +122,7 @@ describe('warnings', () => {
   const now = Date.parse(AS_OF);
 
   it('says nothing when the data is fresh', () => {
-    expect(warnings(STATUS, now + HOUR)).toEqual([]);
+    expect(warnings(STATUS, now + 11 * HOUR)).toEqual([]);
   });
 
   it('reports stale data and unavailable sources', () => {
@@ -134,7 +134,7 @@ describe('warnings', () => {
       ],
     };
 
-    const messages = warnings(status, now + 4 * HOUR);
+    const messages = warnings(status, now + 13 * HOUR);
 
     expect(messages).toHaveLength(3);
     expect(messages[0]).toContain('out of date');
