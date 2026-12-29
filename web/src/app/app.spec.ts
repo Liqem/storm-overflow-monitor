@@ -70,7 +70,7 @@ describe('App', () => {
     await load();
 
     expect(listed()).toEqual(['River Alpha', 'River Beta', 'River Gamma', 'TEST OFFLINE CSO']);
-    expect(page.textContent).toContain('Spilling now (1)');
+    expect(page.textContent).toContain('Spilling at last update (1)');
     expect(page.textContent).toContain('Last updated');
   });
 
